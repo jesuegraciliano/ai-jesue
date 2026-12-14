@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AI Jesué — companheiro de IA para educadores</title>
+<style>
+  :root{--azul:#12264a;--dourado:#c9a227;--fundo:#f7f4ec;--texto:#1c2430}
+  *{box-sizing:border-box} body{margin:0;font-family:Georgia,serif;background:var(--fundo);color:var(--texto)}
+  header{background:var(--azul);color:#fff;display:flex;gap:16px;align-items:center;padding:16px 20px}
+  header img{width:72px;height:72px;object-fit:cover;object-position:top;border-radius:50%;border:3px solid var(--dourado)}
+  header h1{margin:0;font-size:1.6rem} header p{margin:2px 0 0;opacity:.85}
+  .selo{background:var(--dourado);color:#12264a;font-weight:bold;border-radius:999px;padding:2px 10px;font-size:.8rem}
+  main{max-width:760px;margin:0 auto;padding:16px}
+  #chat{display:flex;flex-direction:column;gap:12px;min-height:50vh}
+  .msg{padding:12px 16px;border-radius:16px;max-width:88%;line-height:1.5;white-space:pre-wrap}
+  .aluno{align-self:flex-end;background:#dbe7f5}
+  .avatar{align-self:flex-start;background:#fff;border:1px solid #e3ddcc}
+  .fonte{display:block;margin-top:8px;font-size:.8rem;color:#6b7280}
+  form{display:flex;gap:8px;margin-top:16px}
+  input{flex:1;padding:14px;border-radius:12px;border:1px solid #cbd5e1;font-size:1rem}
+  button{background:var(--azul);color:#fff;border:0;border-radius:12px;padding:0 22px;font-size:1rem;cursor:pointer}
+  .atalhos{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+  .atalhos button{background:#fff;color:var(--azul);border:1px solid var(--azul);padding:8px 14px;border-radius:999px;font-size:.9rem}
+  footer{text-align:center;font-size:.85rem;color:#6b7280;padding:20px}
+  footer a{color:var(--azul)}
+</style>
+</head>
+<body>
+<header>
+  <img src="assets/mascote.jpg" alt="Mascote do Prof. Jesué">
+  <div>
+    <h1>AI Jesué <span class="selo">IA, não o professor</span></h1>
+    <p>Companheiro intelectual de IA prática para educadores, a partir dos Módulos 1 a 3 do curso. Evolução do Oráculo da IA.</p>
+  </div>
+</header>
+<main>
+  <div id="chat">
+    <div class="msg avatar">Olá! Eu sou o AI Jesué, uma inteligência artificial construída a partir do material do Prof. Jesué Graciliano da Silva. Pergunte sobre IA generativa na educação: respondo só com base nos módulos do curso e cito de onde tirei cada resposta.</div>
+  </div>
+  <div class="atalhos">
+    <button type="button" data-q="O que é o Teste de Turing?">Teste de Turing</button>
+    <button type="button" data-q="Como começo a usar IA nas minhas aulas?">Começar na sala de aula</button>
+    <button type="button" data-q="Meus alunos estão copiando a tarefa com IA. O que faço?">Alunos copiando com IA</button>
+  </div>
+  <form id="form">
+    <input id="pergunta" placeholder="Escreva sua pergunta..." autocomplete="off" required>
+    <button>Enviar</button>
+  </form>
+</main>
+<footer>
+  AI Jesué é uma IA de ensino; as respostas citam as fontes e podem conter erros. Para decisões oficiais, fale com o professor.<br>
+  Aluno do curso? Continue também no <a href="https://jesuegraciliano.github.io/oraculoIA/" target="_blank" rel="noopener">Oráculo da IA Generativa</a>.
+</footer>
+<script>
+// >>> EDITE AQUI depois de criar o Worker (veja o README, passo 3):
+const WORKER_URL = "https://ai-jesue.SEU-USUARIO.workers.dev";
+const chat = document.getElementById("chat");
+const historico = [];
+function bolha(texto, classe, fonte){
+  const d = document.createElement("div");
+  d.className = "msg " + classe;
+  d.textContent = texto;
+  if (fonte){ const s=document.createElement("span"); s.className="fonte"; s.textContent=fonte; d.appendChild(s); }
+  chat.appendChild(d); d.scrollIntoView({behavior:"smooth"});
+  return d;
+}
+async function perguntar(q){
+  bolha(q, "aluno");
+  const espera = bolha("Pensando...", "avatar");
+  try{
+    const r = await fetch(WORKER_URL, {method:"POST", headers:{"Content-Type":"application/json"},
+      body: JSON.stringify({pergunta:q, historico})});
+    const dados = await r.json();
+    espera.remove();
+    if (!r.ok) throw new Error(dados.erro || "erro");
+    bolha(dados.resposta, "avatar", dados.fontes && dados.fontes.length ? "Fonte: " + dados.fontes.join("; ") : "");
+    historico.push({role:"user",content:q},{role:"assistant",content:dados.resposta});
+  }catch(e){
+    espera.textContent = "Não consegui responder agora. Confira se o endereço do Worker foi configurado (README, passo 3) e tente de novo.";
+  }
+}
+document.getElementById("form").addEventListener("submit", e=>{
+  e.preventDefault();
+  const campo = document.getElementById("pergunta");
+  const q = campo.value.trim(); if(!q) return;
+  campo.value=""; perguntar(q);
+});
+document.querySelectorAll(".atalhos button").forEach(b=>b.addEventListener("click",()=>perguntar(b.dataset.q)));
+</script>
+</body>
+</html>
