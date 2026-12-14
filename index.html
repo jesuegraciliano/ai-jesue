@@ -17,6 +17,12 @@
   .aluno{align-self:flex-end;background:#dbe7f5}
   .avatar{align-self:flex-start;background:#fff;border:1px solid #e3ddcc}
   .fonte{display:block;margin-top:8px;font-size:.8rem;color:#6b7280}
+  .ouvir{display:inline-block;margin-top:10px;background:#fff;color:var(--azul);
+    border:1px solid var(--azul);border-radius:999px;padding:6px 14px;font-size:.85rem;cursor:pointer}
+  .ouvir:hover{background:#eef2f8}
+  #audioToggle{background:#fff;color:var(--azul);border:1px solid var(--azul);
+    border-radius:999px;padding:7px 16px;font-size:.9rem;cursor:pointer}
+  #audioToggle[aria-pressed="false"]{opacity:.55}
   form{display:flex;gap:8px;margin-top:16px}
   input{flex:1;padding:14px;border-radius:12px;border:1px solid #cbd5e1;font-size:1rem}
   button{background:var(--azul);color:#fff;border:0;border-radius:12px;padding:0 22px;font-size:1rem;cursor:pointer}
@@ -28,8 +34,9 @@
   /* Bonequinho animado */
   #palco{display:flex;flex-direction:column;align-items:center;gap:6px;padding:18px 0 6px}
   #bonequinho{position:relative;width:150px;height:150px;animation:flutuar 3.2s ease-in-out infinite;cursor:pointer}
-  #bonequinho img{width:100%;height:100%;object-fit:cover;object-position:top;border-radius:50%;
+  #bonequinho img,#bonequinho video{width:100%;height:100%;object-fit:cover;object-position:top;border-radius:50%;
     border:4px solid var(--dourado);box-shadow:0 10px 24px rgba(18,38,74,.25);background:#fff}
+  #bonequinho.falando{animation:pensar .8s ease-in-out infinite}
   #bonequinho::after{content:"";position:absolute;left:18%;right:18%;bottom:-14px;height:12px;border-radius:50%;
     background:rgba(18,38,74,.18);animation:sombra 3.2s ease-in-out infinite}
   @keyframes flutuar{0%,100%{transform:translateY(0) rotate(-1.2deg)}50%{transform:translateY(-12px) rotate(1.2deg)}}
@@ -43,7 +50,7 @@
   #fala{background:#fff;border:1px solid #e3ddcc;border-radius:16px;padding:8px 16px;font-size:.95rem;
     max-width:90%;text-align:center;transition:opacity .3s}
   @media (prefers-reduced-motion: reduce){
-    #bonequinho,#bonequinho::after,#bonequinho.ouvindo,#bonequinho.pensando,#bonequinho.feliz{animation:none}
+    #bonequinho,#bonequinho::after,#bonequinho.ouvindo,#bonequinho.pensando,#bonequinho.feliz,#bonequinho.falando{animation:none}
   }
 </style>
 </head>
@@ -58,9 +65,14 @@
 <main>
   <section id="palco" aria-label="Mascote do AI Jesué">
     <div id="bonequinho" title="Clique para ele falar">
-      <img src="assets/mascote.jpg" alt="Bonequinho do Prof. Jesué, mascote do AI Jesué">
+      <!-- Um único vídeo do bonequinho para todas as perguntas: roda em
+           loop (mudo) enquanto a resposta em áudio toca. -->
+      <video id="videoBonequinho" src="assets/bonequinho-falando.mp4"
+             poster="assets/mascote.jpg" muted loop playsinline preload="metadata"
+             aria-label="Bonequinho do Prof. Jesué, mascote do AI Jesué, em vídeo"></video>
     </div>
     <p id="fala">Oi! Pergunte sobre IA na educação que eu respondo com o material do professor.</p>
+    <button type="button" id="audioToggle" aria-pressed="true">🔊 Áudio da resposta: ligado</button>
   </section>
   <div id="chat">
     <div class="msg avatar">Olá! Eu sou o AI Jesué, uma inteligência artificial construída a partir do material do Prof. Jesué Graciliano da Silva. Pergunte sobre IA generativa na educação: respondo só com base nos módulos do curso e nos livros do professor, e cito de onde tirei cada resposta.</div>
@@ -89,6 +101,12 @@ function bolha(texto, classe, fonte){
   d.className = "msg " + classe;
   d.textContent = texto;
   if (fonte){ const s=document.createElement("span"); s.className="fonte"; s.textContent=fonte; d.appendChild(s); }
+  if (classe === "avatar" && "speechSynthesis" in window){
+    const b = document.createElement("button");
+    b.type = "button"; b.className = "ouvir"; b.textContent = "▶ Ouvir resposta";
+    b.addEventListener("click", ()=>falarResposta(texto));
+    d.appendChild(document.createElement("br")); d.appendChild(b);
+  }
   chat.appendChild(d); d.scrollIntoView({behavior:"smooth"});
   return d;
 }
@@ -108,20 +126,89 @@ function rodarFrases(){ clearInterval(timerFrase);
   timerFrase = setInterval(()=>{ fraseAtual = (fraseAtual+1) % frases.length; dizer(frases[fraseAtual]); }, 7000); }
 rodarFrases();
 bonequinho.addEventListener("click", ()=>{
+  if ("speechSynthesis" in window && speechSynthesis.speaking){
+    pararFala(); estadoMascote("", frases[fraseAtual]); rodarFrases(); return;
+  }
   bonequinho.classList.remove("feliz"); void bonequinho.offsetWidth;
   bonequinho.classList.add("feliz");
   fraseAtual = (fraseAtual+1) % frases.length; dizer(frases[fraseAtual]); rodarFrases();
+  if (audioLigado) falarResposta(frases[fraseAtual]);
 });
 function estadoMascote(estado, texto){
-  bonequinho.classList.remove("ouvindo","pensando","feliz");
+  bonequinho.classList.remove("ouvindo","pensando","feliz","falando");
   if (estado) bonequinho.classList.add(estado);
   if (texto) dizer(texto);
+}
+
+/* Resposta em áudio: voz do próprio navegador (speechSynthesis, grátis,
+   pt-BR) — nenhuma chave nova na página. O vídeo único do bonequinho
+   roda em loop, mudo, só enquanto a fala toca. */
+const videoBonequinho = document.getElementById("videoBonequinho");
+const audioToggle = document.getElementById("audioToggle");
+let audioLigado = localStorage.getItem("aiJesueAudio") !== "desligado";
+let falasPendentes = 0;
+function atualizarBotaoAudio(){
+  audioToggle.setAttribute("aria-pressed", String(audioLigado));
+  audioToggle.textContent = audioLigado ? "🔊 Áudio da resposta: ligado" : "🔇 Áudio da resposta: desligado";
+}
+if (!("speechSynthesis" in window)){
+  audioLigado = false;
+  audioToggle.disabled = true;
+  audioToggle.textContent = "🔇 Áudio não suportado neste navegador";
+} else atualizarBotaoAudio();
+audioToggle.addEventListener("click", ()=>{
+  audioLigado = !audioLigado;
+  localStorage.setItem("aiJesueAudio", audioLigado ? "ligado" : "desligado");
+  atualizarBotaoAudio();
+  if (!audioLigado) pararFala();
+});
+function vozPtBr(){
+  const vozes = speechSynthesis.getVoices();
+  return vozes.find(v=>v.lang && v.lang.toLowerCase().startsWith("pt-br"))
+      || vozes.find(v=>v.lang && v.lang.toLowerCase().startsWith("pt")) || null;
+}
+if ("speechSynthesis" in window) speechSynthesis.onvoiceschanged = vozPtBr;
+function limparParaFala(texto){
+  return texto.replace(/https?:\/\/\S+/g, "link")
+              .replace(/[*_#>`]/g, "")
+              .replace(/\s+/g, " ").trim();
+}
+function comecarVideo(){ videoBonequinho.play().catch(()=>{}); }
+function pararVideo(){ videoBonequinho.pause(); }
+function pararFala(){
+  if ("speechSynthesis" in window) speechSynthesis.cancel();
+  falasPendentes = 0; pararVideo();
+  bonequinho.classList.remove("falando");
+}
+function falarResposta(texto){
+  if (!("speechSynthesis" in window)) return;
+  pararFala();
+  // Frases curtas em fila: evita o corte de fala longa de alguns navegadores.
+  const frasesFala = limparParaFala(texto).match(/[^.!?…]+[.!?…]*/g) || [];
+  if (!frasesFala.length) return;
+  falasPendentes = frasesFala.length;
+  estadoMascote("falando", "Falando a resposta... clique no bonequinho para parar.");
+  comecarVideo();
+  frasesFala.forEach(frase=>{
+    const u = new SpeechSynthesisUtterance(frase.trim());
+    u.lang = "pt-BR"; u.rate = 1;
+    const voz = vozPtBr(); if (voz) u.voice = voz;
+    const terminou = ()=>{
+      if (--falasPendentes <= 0){
+        pararVideo();
+        estadoMascote("", frases[fraseAtual]); rodarFrases();
+      }
+    };
+    u.onend = terminou; u.onerror = terminou;
+    speechSynthesis.speak(u);
+  });
 }
 document.getElementById("pergunta").addEventListener("input", e=>{
   if (e.target.value.trim()){ estadoMascote("ouvindo", "Estou ouvindo... pode perguntar."); clearInterval(timerFrase); }
   else { estadoMascote("", frases[fraseAtual]); rodarFrases(); }
 });
 async function perguntar(q){
+  pararFala();
   estadoMascote("pensando", "Pensando com o material do professor...");
   bolha(q, "aluno");
   const espera = bolha("Pensando...", "avatar");
@@ -131,9 +218,12 @@ async function perguntar(q){
     const dados = await r.json();
     espera.remove();
     if (!r.ok) throw new Error(dados.erro || "erro");
-    estadoMascote("feliz", "Pronto! Confira a fonte citada na resposta.");
-    setTimeout(()=>{ estadoMascote("", frases[fraseAtual]); rodarFrases(); }, 2600);
     bolha(dados.resposta, "avatar", dados.fontes && dados.fontes.length ? "Fonte: " + dados.fontes.join("; ") : "");
+    if (audioLigado) falarResposta(dados.resposta);
+    else {
+      estadoMascote("feliz", "Pronto! Confira a fonte citada na resposta.");
+      setTimeout(()=>{ estadoMascote("", frases[fraseAtual]); rodarFrases(); }, 2600);
+    }
     historico.push({role:"user",content:q},{role:"assistant",content:dados.resposta});
   }catch(e){
     estadoMascote("", "Ops, não consegui responder agora. Tente de novo.");
@@ -147,6 +237,17 @@ document.getElementById("form").addEventListener("submit", e=>{
   campo.value=""; perguntar(q);
 });
 document.querySelectorAll(".atalhos button").forEach(b=>b.addEventListener("click",()=>perguntar(b.dataset.q)));
+// Botão de ouvir também na mensagem de boas-vindas:
+(function(){
+  const boasVindas = document.querySelector("#chat .msg.avatar");
+  if (boasVindas && "speechSynthesis" in window){
+    const texto = boasVindas.textContent;
+    const b = document.createElement("button");
+    b.type = "button"; b.className = "ouvir"; b.textContent = "▶ Ouvir resposta";
+    b.addEventListener("click", ()=>falarResposta(texto));
+    boasVindas.appendChild(document.createElement("br")); boasVindas.appendChild(b);
+  }
+})();
 </script>
 </body>
 </html>
