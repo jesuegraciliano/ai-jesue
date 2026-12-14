@@ -8,7 +8,6 @@
   :root{--azul:#12264a;--dourado:#c9a227;--fundo:#f7f4ec;--texto:#1c2430}
   *{box-sizing:border-box} body{margin:0;font-family:Georgia,serif;background:var(--fundo);color:var(--texto)}
   header{background:var(--azul);color:#fff;display:flex;gap:16px;align-items:center;padding:16px 20px}
-  header img{width:72px;height:72px;object-fit:cover;object-position:top;border-radius:50%;border:3px solid var(--dourado)}
   header h1{margin:0;font-size:1.6rem} header p{margin:2px 0 0;opacity:.85}
   .selo{background:var(--dourado);color:#12264a;font-weight:bold;border-radius:999px;padding:2px 10px;font-size:.8rem}
   main{max-width:760px;margin:0 auto;padding:16px}
@@ -23,6 +22,10 @@
   #audioToggle{background:#fff;color:var(--azul);border:1px solid var(--azul);
     border-radius:999px;padding:7px 16px;font-size:.9rem;cursor:pointer}
   #audioToggle[aria-pressed="false"]{opacity:.55}
+  .controlesAudio{display:flex;gap:8px;flex-wrap:wrap;justify-content:center}
+  #pausarAudio{background:var(--azul);color:#fff;border:1px solid var(--azul);
+    border-radius:999px;padding:7px 16px;font-size:.9rem;cursor:pointer}
+  #pausarAudio:disabled{opacity:.45;cursor:default}
   form{display:flex;gap:8px;margin-top:16px}
   input{flex:1;padding:14px;border-radius:12px;border:1px solid #cbd5e1;font-size:1rem}
   button{background:var(--azul);color:#fff;border:0;border-radius:12px;padding:0 22px;font-size:1rem;cursor:pointer}
@@ -56,7 +59,6 @@
 </head>
 <body>
 <header>
-  <img src="assets/mascote.jpg" alt="Mascote do Prof. Jesué">
   <div>
     <h1>AI Jesué <span class="selo">IA, não o professor</span></h1>
     <p>Companheiro intelectual de IA prática para educadores, a partir dos Módulos 1 a 3 do curso e dos livros do professor. Evolução do Oráculo da IA.</p>
@@ -72,7 +74,10 @@
              aria-label="Bonequinho do Prof. Jesué, mascote do AI Jesué, em vídeo"></video>
     </div>
     <p id="fala">Oi! Pergunte sobre IA na educação que eu respondo com o material do professor.</p>
-    <button type="button" id="audioToggle" aria-pressed="true">🔊 Áudio da resposta: ligado</button>
+    <div class="controlesAudio">
+      <button type="button" id="audioToggle" aria-pressed="true">🔊 Áudio da resposta: ligado</button>
+      <button type="button" id="pausarAudio" disabled>⏸ Pausar áudio</button>
+    </div>
   </section>
   <div id="chat">
     <div class="msg avatar">Olá! Eu sou o AI Jesué, uma inteligência artificial construída a partir do material do Prof. Jesué Graciliano da Silva. Pergunte sobre IA generativa na educação: respondo só com base nos módulos do curso e nos livros do professor, e cito de onde tirei cada resposta.</div>
@@ -145,12 +150,33 @@ function estadoMascote(estado, texto){
    roda em loop, mudo, só enquanto a fala toca. */
 const videoBonequinho = document.getElementById("videoBonequinho");
 const audioToggle = document.getElementById("audioToggle");
+const pausarAudio = document.getElementById("pausarAudio");
+let audioPausado = false;
 let audioLigado = localStorage.getItem("aiJesueAudio") !== "desligado";
 let falasPendentes = 0;
 function atualizarBotaoAudio(){
   audioToggle.setAttribute("aria-pressed", String(audioLigado));
   audioToggle.textContent = audioLigado ? "🔊 Áudio da resposta: ligado" : "🔇 Áudio da resposta: desligado";
 }
+function atualizarBotaoPausar(){
+  pausarAudio.disabled = falasPendentes <= 0;
+  pausarAudio.textContent = audioPausado ? "▶ Retomar áudio" : "⏸ Pausar áudio";
+}
+pausarAudio.addEventListener("click", ()=>{
+  if (!("speechSynthesis" in window) || falasPendentes <= 0) return;
+  if (audioPausado){
+    speechSynthesis.resume();
+    audioPausado = false;
+    comecarVideo();
+    dizer("Falando a resposta... clique no bonequinho para parar.");
+  } else {
+    speechSynthesis.pause();
+    audioPausado = true;
+    pararVideo();
+    dizer("Áudio pausado. Toque em Retomar áudio para continuar.");
+  }
+  atualizarBotaoPausar();
+});
 if (!("speechSynthesis" in window)){
   audioLigado = false;
   audioToggle.disabled = true;
@@ -177,8 +203,9 @@ function comecarVideo(){ videoBonequinho.play().catch(()=>{}); }
 function pararVideo(){ videoBonequinho.pause(); }
 function pararFala(){
   if ("speechSynthesis" in window) speechSynthesis.cancel();
-  falasPendentes = 0; pararVideo();
+  falasPendentes = 0; audioPausado = false; pararVideo();
   bonequinho.classList.remove("falando");
+  atualizarBotaoPausar();
 }
 function falarResposta(texto){
   if (!("speechSynthesis" in window)) return;
@@ -187,6 +214,7 @@ function falarResposta(texto){
   const frasesFala = limparParaFala(texto).match(/[^.!?…]+[.!?…]*/g) || [];
   if (!frasesFala.length) return;
   falasPendentes = frasesFala.length;
+  audioPausado = false; atualizarBotaoPausar();
   estadoMascote("falando", "Falando a resposta... clique no bonequinho para parar.");
   comecarVideo();
   frasesFala.forEach(frase=>{
@@ -195,6 +223,7 @@ function falarResposta(texto){
     const voz = vozPtBr(); if (voz) u.voice = voz;
     const terminou = ()=>{
       if (--falasPendentes <= 0){
+        audioPausado = false; atualizarBotaoPausar();
         pararVideo();
         estadoMascote("", frases[fraseAtual]); rodarFrases();
       }
