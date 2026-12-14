@@ -106,7 +106,7 @@ function bolha(texto, classe, fonte){
   d.className = "msg " + classe;
   d.textContent = texto;
   if (fonte){ const s=document.createElement("span"); s.className="fonte"; s.textContent=fonte; d.appendChild(s); }
-  if (classe === "avatar" && "speechSynthesis" in window){
+  if (classe === "avatar"){
     const b = document.createElement("button");
     b.type = "button"; b.className = "ouvir"; b.textContent = "▶ Ouvir resposta";
     b.addEventListener("click", ()=>falarResposta(texto));
@@ -131,7 +131,7 @@ function rodarFrases(){ clearInterval(timerFrase);
   timerFrase = setInterval(()=>{ fraseAtual = (fraseAtual+1) % frases.length; dizer(frases[fraseAtual]); }, 7000); }
 rodarFrases();
 bonequinho.addEventListener("click", ()=>{
-  if ("speechSynthesis" in window && speechSynthesis.speaking){
+  if (audioAtual || ("speechSynthesis" in window && speechSynthesis.speaking)){
     pararFala(); estadoMascote("", frases[fraseAtual]); rodarFrases(); return;
   }
   bonequinho.classList.remove("feliz"); void bonequinho.offsetWidth;
@@ -145,15 +145,17 @@ function estadoMascote(estado, texto){
   if (texto) dizer(texto);
 }
 
-/* Resposta em áudio: voz do próprio navegador (speechSynthesis, grátis,
-   pt-BR) — nenhuma chave nova na página. O vídeo único do bonequinho
-   roda em loop, mudo, só enquanto a fala toca. */
+/* Resposta em áudio: voz masculina do Runware, pedida ao Worker
+   (POST /audio; a chave fica como segredo no Worker, nunca na página).
+   Se o áudio falhar, cai para a voz do navegador (speechSynthesis).
+   O vídeo único do bonequinho roda em loop, mudo, enquanto a fala toca. */
 const videoBonequinho = document.getElementById("videoBonequinho");
 const audioToggle = document.getElementById("audioToggle");
 const pausarAudio = document.getElementById("pausarAudio");
 let audioPausado = false;
 let audioLigado = localStorage.getItem("aiJesueAudio") !== "desligado";
 let falasPendentes = 0;
+let audioAtual = null; // <audio> do Runware tocando agora
 function atualizarBotaoAudio(){
   audioToggle.setAttribute("aria-pressed", String(audioLigado));
   audioToggle.textContent = audioLigado ? "🔊 Áudio da resposta: ligado" : "🔇 Áudio da resposta: desligado";
@@ -163,25 +165,23 @@ function atualizarBotaoPausar(){
   pausarAudio.textContent = audioPausado ? "▶ Retomar áudio" : "⏸ Pausar áudio";
 }
 pausarAudio.addEventListener("click", ()=>{
-  if (!("speechSynthesis" in window) || falasPendentes <= 0) return;
+  if (falasPendentes <= 0) return;
   if (audioPausado){
-    speechSynthesis.resume();
+    if (audioAtual) audioAtual.play().catch(()=>{});
+    else if ("speechSynthesis" in window) speechSynthesis.resume();
     audioPausado = false;
     comecarVideo();
     dizer("Falando a resposta... clique no bonequinho para parar.");
   } else {
-    speechSynthesis.pause();
+    if (audioAtual) audioAtual.pause();
+    else if ("speechSynthesis" in window) speechSynthesis.pause();
     audioPausado = true;
     pararVideo();
     dizer("Áudio pausado. Toque em Retomar áudio para continuar.");
   }
   atualizarBotaoPausar();
 });
-if (!("speechSynthesis" in window)){
-  audioLigado = false;
-  audioToggle.disabled = true;
-  audioToggle.textContent = "🔇 Áudio não suportado neste navegador";
-} else atualizarBotaoAudio();
+atualizarBotaoAudio();
 audioToggle.addEventListener("click", ()=>{
   audioLigado = !audioLigado;
   localStorage.setItem("aiJesueAudio", audioLigado ? "ligado" : "desligado");
@@ -202,12 +202,13 @@ function limparParaFala(texto){
 function comecarVideo(){ videoBonequinho.play().catch(()=>{}); }
 function pararVideo(){ videoBonequinho.pause(); }
 function pararFala(){
+  if (audioAtual){ audioAtual.pause(); audioAtual.removeAttribute("src"); audioAtual = null; }
   if ("speechSynthesis" in window) speechSynthesis.cancel();
   falasPendentes = 0; audioPausado = false; pararVideo();
   bonequinho.classList.remove("falando");
   atualizarBotaoPausar();
 }
-function falarResposta(texto){
+function falarNavegador(texto){
   if (!("speechSynthesis" in window)) return;
   pararFala();
   // Frases curtas em fila: evita o corte de fala longa de alguns navegadores.
@@ -231,6 +232,32 @@ function falarResposta(texto){
     u.onend = terminou; u.onerror = terminou;
     speechSynthesis.speak(u);
   });
+}
+async function falarResposta(texto){
+  pararFala();
+  estadoMascote("falando", "Preparando a voz...");
+  try{
+    const r = await fetch(WORKER_URL + "/audio", {method:"POST",
+      headers:{"Content-Type":"application/json"},
+      body: JSON.stringify({texto: limparParaFala(texto)})});
+    const dados = await r.json();
+    if (!r.ok || !dados.audioUrl) throw new Error(dados.erro || "sem audio");
+    audioAtual = new Audio(dados.audioUrl);
+    falasPendentes = 1; audioPausado = false; atualizarBotaoPausar();
+    estadoMascote("falando", "Falando a resposta... clique no bonequinho para parar.");
+    comecarVideo();
+    const terminou = ()=>{
+      audioAtual = null; falasPendentes = 0; audioPausado = false;
+      atualizarBotaoPausar(); pararVideo();
+      estadoMascote("", frases[fraseAtual]); rodarFrases();
+    };
+    audioAtual.onended = terminou;
+    audioAtual.onerror = ()=>{ audioAtual = null; falarNavegador(texto); };
+    await audioAtual.play();
+  }catch(e){
+    audioAtual = null;
+    falarNavegador(texto); // reserva: voz do navegador
+  }
 }
 document.getElementById("pergunta").addEventListener("input", e=>{
   if (e.target.value.trim()){ estadoMascote("ouvindo", "Estou ouvindo... pode perguntar."); clearInterval(timerFrase); }
@@ -269,7 +296,7 @@ document.querySelectorAll(".atalhos button").forEach(b=>b.addEventListener("clic
 // Botão de ouvir também na mensagem de boas-vindas:
 (function(){
   const boasVindas = document.querySelector("#chat .msg.avatar");
-  if (boasVindas && "speechSynthesis" in window){
+  if (boasVindas){
     const texto = boasVindas.textContent;
     const b = document.createElement("button");
     b.type = "button"; b.className = "ouvir"; b.textContent = "▶ Ouvir resposta";
