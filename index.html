@@ -24,6 +24,27 @@
   .atalhos button{background:#fff;color:var(--azul);border:1px solid var(--azul);padding:8px 14px;border-radius:999px;font-size:.9rem}
   footer{text-align:center;font-size:.85rem;color:#6b7280;padding:20px}
   footer a{color:var(--azul)}
+
+  /* Bonequinho animado */
+  #palco{display:flex;flex-direction:column;align-items:center;gap:6px;padding:18px 0 6px}
+  #bonequinho{position:relative;width:150px;height:150px;animation:flutuar 3.2s ease-in-out infinite;cursor:pointer}
+  #bonequinho img{width:100%;height:100%;object-fit:cover;object-position:top;border-radius:50%;
+    border:4px solid var(--dourado);box-shadow:0 10px 24px rgba(18,38,74,.25);background:#fff}
+  #bonequinho::after{content:"";position:absolute;left:18%;right:18%;bottom:-14px;height:12px;border-radius:50%;
+    background:rgba(18,38,74,.18);animation:sombra 3.2s ease-in-out infinite}
+  @keyframes flutuar{0%,100%{transform:translateY(0) rotate(-1.2deg)}50%{transform:translateY(-12px) rotate(1.2deg)}}
+  @keyframes sombra{0%,100%{transform:scaleX(1);opacity:.55}50%{transform:scaleX(.78);opacity:.35}}
+  #bonequinho.ouvindo{animation:balancar .45s ease-in-out infinite}
+  @keyframes balancar{0%,100%{transform:rotate(-3.5deg)}50%{transform:rotate(3.5deg)}}
+  #bonequinho.pensando{animation:pensar .8s ease-in-out infinite}
+  @keyframes pensar{0%,100%{transform:translateY(0) scale(1)}50%{transform:translateY(-7px) scale(1.04)}}
+  #bonequinho.feliz{animation:pular .55s ease-in-out 3}
+  @keyframes pular{0%,100%{transform:translateY(0)}40%{transform:translateY(-22px) rotate(-2deg)}70%{transform:translateY(-4px) rotate(2deg)}}
+  #fala{background:#fff;border:1px solid #e3ddcc;border-radius:16px;padding:8px 16px;font-size:.95rem;
+    max-width:90%;text-align:center;transition:opacity .3s}
+  @media (prefers-reduced-motion: reduce){
+    #bonequinho,#bonequinho::after,#bonequinho.ouvindo,#bonequinho.pensando,#bonequinho.feliz{animation:none}
+  }
 </style>
 </head>
 <body>
@@ -31,12 +52,18 @@
   <img src="assets/mascote.jpg" alt="Mascote do Prof. Jesué">
   <div>
     <h1>AI Jesué <span class="selo">IA, não o professor</span></h1>
-    <p>Companheiro intelectual de IA prática para educadores, a partir dos Módulos 1 a 3 do curso. Evolução do Oráculo da IA.</p>
+    <p>Companheiro intelectual de IA prática para educadores, a partir dos Módulos 1 a 3 do curso e dos livros do professor. Evolução do Oráculo da IA.</p>
   </div>
 </header>
 <main>
+  <section id="palco" aria-label="Mascote do AI Jesué">
+    <div id="bonequinho" title="Clique para ele falar">
+      <img src="assets/mascote.jpg" alt="Bonequinho do Prof. Jesué, mascote do AI Jesué">
+    </div>
+    <p id="fala">Oi! Pergunte sobre IA na educação que eu respondo com o material do professor.</p>
+  </section>
   <div id="chat">
-    <div class="msg avatar">Olá! Eu sou o AI Jesué, uma inteligência artificial construída a partir do material do Prof. Jesué Graciliano da Silva. Pergunte sobre IA generativa na educação: respondo só com base nos módulos do curso e cito de onde tirei cada resposta.</div>
+    <div class="msg avatar">Olá! Eu sou o AI Jesué, uma inteligência artificial construída a partir do material do Prof. Jesué Graciliano da Silva. Pergunte sobre IA generativa na educação: respondo só com base nos módulos do curso e nos livros do professor, e cito de onde tirei cada resposta.</div>
   </div>
   <div class="atalhos">
     <button type="button" data-q="O que é o Teste de Turing?">Teste de Turing</button>
@@ -53,7 +80,7 @@
   Aluno do curso? Continue também no <a href="https://jesuegraciliano.github.io/oraculoIA/" target="_blank" rel="noopener">Oráculo da IA Generativa</a>.
 </footer>
 <script>
-// >>> EDITE AQUI depois de criar o Worker (veja o README, passo 3):
+// Endereço do Worker na Cloudflare (veja o README):
 const WORKER_URL = "https://ai-jesue.jesue.workers.dev";
 const chat = document.getElementById("chat");
 const historico = [];
@@ -65,7 +92,37 @@ function bolha(texto, classe, fonte){
   chat.appendChild(d); d.scrollIntoView({behavior:"smooth"});
   return d;
 }
+
+const bonequinho = document.getElementById("bonequinho");
+const fala = document.getElementById("fala");
+const frases = [
+  "Oi! Pergunte sobre IA na educação que eu respondo com o material do professor.",
+  "Sabia que respondo só com os módulos e os livros do professor, citando a fonte?",
+  "Experimente: \u201cComo uso IA sem terceirizar o pensamento?\u201d",
+  "Não faço a tarefa pelo aluno: oriento, dou exemplo e devolvo uma pergunta."
+];
+let fraseAtual = 0, timerFrase = null;
+function dizer(texto){ fala.style.opacity = 0;
+  setTimeout(()=>{ fala.textContent = texto; fala.style.opacity = 1; }, 180); }
+function rodarFrases(){ clearInterval(timerFrase);
+  timerFrase = setInterval(()=>{ fraseAtual = (fraseAtual+1) % frases.length; dizer(frases[fraseAtual]); }, 7000); }
+rodarFrases();
+bonequinho.addEventListener("click", ()=>{
+  bonequinho.classList.remove("feliz"); void bonequinho.offsetWidth;
+  bonequinho.classList.add("feliz");
+  fraseAtual = (fraseAtual+1) % frases.length; dizer(frases[fraseAtual]); rodarFrases();
+});
+function estadoMascote(estado, texto){
+  bonequinho.classList.remove("ouvindo","pensando","feliz");
+  if (estado) bonequinho.classList.add(estado);
+  if (texto) dizer(texto);
+}
+document.getElementById("pergunta").addEventListener("input", e=>{
+  if (e.target.value.trim()){ estadoMascote("ouvindo", "Estou ouvindo... pode perguntar."); clearInterval(timerFrase); }
+  else { estadoMascote("", frases[fraseAtual]); rodarFrases(); }
+});
 async function perguntar(q){
+  estadoMascote("pensando", "Pensando com o material do professor...");
   bolha(q, "aluno");
   const espera = bolha("Pensando...", "avatar");
   try{
@@ -74,9 +131,12 @@ async function perguntar(q){
     const dados = await r.json();
     espera.remove();
     if (!r.ok) throw new Error(dados.erro || "erro");
+    estadoMascote("feliz", "Pronto! Confira a fonte citada na resposta.");
+    setTimeout(()=>{ estadoMascote("", frases[fraseAtual]); rodarFrases(); }, 2600);
     bolha(dados.resposta, "avatar", dados.fontes && dados.fontes.length ? "Fonte: " + dados.fontes.join("; ") : "");
     historico.push({role:"user",content:q},{role:"assistant",content:dados.resposta});
   }catch(e){
+    estadoMascote("", "Ops, não consegui responder agora. Tente de novo.");
     espera.textContent = "Não consegui responder agora. Confira se o endereço do Worker foi configurado (README, passo 3) e tente de novo.";
   }
 }
