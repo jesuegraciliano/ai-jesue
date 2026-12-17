@@ -5,20 +5,23 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>AI Jesué — companheiro de IA para educadores</title>
 <style>
-  :root{--azul:#12264a;--dourado:#c9a227;--fundo:#f7f4ec;--texto:#1c2430}
+  :root{--azul:#12264a;--dourado:#c9a227;--fundo:#000;--texto:#f3efe4}
   *{box-sizing:border-box} body{margin:0;font-family:Georgia,serif;background:var(--fundo);color:var(--texto)}
   header{background:var(--azul);color:#fff;display:flex;gap:16px;align-items:center;padding:16px 20px}
   header h1{margin:0;font-size:1.6rem} header p{margin:2px 0 0;opacity:.85}
   .selo{background:var(--dourado);color:#12264a;font-weight:bold;border-radius:999px;padding:2px 10px;font-size:.8rem}
-  main{max-width:760px;margin:0 auto;padding:16px}
+  main{max-width:1100px;margin:0 auto;padding:16px;display:grid;grid-template-columns:230px 1fr;gap:20px;align-items:start}
+  #colunaMensagens{min-width:0}
+  @media (max-width:700px){main{grid-template-columns:130px 1fr;gap:10px}#bonequinho{width:110px;height:110px}}
   #chat{display:flex;flex-direction:column;gap:12px;min-height:50vh}
-  .msg{padding:12px 16px;border-radius:16px;max-width:88%;line-height:1.5;white-space:pre-wrap}
-  .aluno{align-self:flex-end;background:#dbe7f5}
-  .avatar{align-self:flex-start;background:#fff;border:1px solid #e3ddcc}
+  .msg{padding:12px 16px;border-radius:16px;max-width:88%;line-height:1.5;white-space:pre-wrap;transition:opacity .6s ease,transform .6s ease}
+  .msg.sumindo{opacity:0;transform:translateY(-8px)}
+  .aluno{align-self:flex-end;background:#12264a;color:#fff}
+  .avatar{align-self:flex-start;background:#161616;color:#f3efe4;border:1px solid #3a3a3a}
   .fonte{display:block;margin-top:8px;font-size:.8rem;color:#6b7280}
   .ouvir,.pausar-resposta{display:inline-block;margin-top:10px;border-radius:999px;
     padding:7px 15px;font-size:.88rem;cursor:pointer}
-  .ouvir{background:#fff;color:var(--azul);border:1px solid var(--azul)}
+  .ouvir{background:#000;color:var(--dourado);border:1px solid var(--dourado);font-weight:bold}
   .ouvir:hover{background:#eef2f8}
   .pausar-resposta{background:var(--azul);color:#fff;border:2px solid var(--dourado);
     font-weight:bold;margin-left:8px;box-shadow:0 3px 10px rgba(18,38,74,.22)}
@@ -27,7 +30,7 @@
   #audioToggle[aria-pressed="false"]{opacity:.55}
   /* Controles sempre visíveis: acompanham a rolagem da conversa. */
   .controlesAudio{position:sticky;top:8px;z-index:20;display:flex;gap:8px;flex-wrap:wrap;
-    justify-content:center;background:rgba(247,244,236,.97);border:1px solid #e3ddcc;
+    justify-content:center;background:rgba(0,0,0,.95);border:1px solid #e3ddcc;
     border-radius:999px;padding:8px;box-shadow:0 6px 18px rgba(18,38,74,.16)}
   #pausarAudio{background:var(--azul);color:#fff;border:2px solid var(--dourado);
     border-radius:999px;padding:10px 22px;font-size:1rem;font-weight:bold;cursor:pointer;
@@ -36,15 +39,15 @@
   #pausarAudio:focus-visible,.pausar-resposta:focus-visible{outline:3px solid var(--dourado);outline-offset:2px}
   @media (max-width:560px){.controlesAudio{border-radius:22px}}
   form{display:flex;gap:8px;margin-top:16px}
-  input{flex:1;padding:14px;border-radius:12px;border:1px solid #cbd5e1;font-size:1rem}
+  input{flex:1;padding:14px;border-radius:12px;border:1px solid #3a3a3a;background:#161616;color:#f3efe4;font-size:1rem}
   button{background:var(--azul);color:#fff;border:0;border-radius:12px;padding:0 22px;font-size:1rem;cursor:pointer}
   .atalhos{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
-  .atalhos button{background:#fff;color:var(--azul);border:1px solid var(--azul);padding:8px 14px;border-radius:999px;font-size:.9rem}
-  footer{text-align:center;font-size:.85rem;color:#6b7280;padding:20px}
-  footer a{color:var(--azul)}
+  .atalhos button{background:#161616;color:#f3efe4;border:1px solid var(--dourado);padding:8px 14px;border-radius:999px;font-size:.9rem}
+  footer{text-align:center;font-size:.85rem;color:#b8b2a2;padding:20px}
+  footer a{color:var(--dourado)}
 
   /* Bonequinho animado */
-  #palco{display:flex;flex-direction:column;align-items:center;gap:6px;padding:18px 0 6px}
+  #palco{position:sticky;top:16px;display:flex;flex-direction:column;align-items:center;gap:6px;padding:18px 0 6px}
   #bonequinho{position:relative;width:150px;height:150px;animation:flutuar 3.2s ease-in-out infinite;cursor:pointer}
   #bonequinho img,#bonequinho video{width:100%;height:100%;object-fit:cover;object-position:top;border-radius:50%;
     border:4px solid var(--dourado);box-shadow:0 10px 24px rgba(18,38,74,.25);background:#fff}
@@ -59,7 +62,7 @@
   @keyframes pensar{0%,100%{transform:translateY(0) scale(1)}50%{transform:translateY(-7px) scale(1.04)}}
   #bonequinho.feliz{animation:pular .55s ease-in-out 3}
   @keyframes pular{0%,100%{transform:translateY(0)}40%{transform:translateY(-22px) rotate(-2deg)}70%{transform:translateY(-4px) rotate(2deg)}}
-  #fala{background:#fff;border:1px solid #e3ddcc;border-radius:16px;padding:8px 16px;font-size:.95rem;
+  #fala{background:#161616;color:#f3efe4;border:1px solid #3a3a3a;border-radius:16px;padding:8px 16px;font-size:.95rem;
     max-width:90%;text-align:center;transition:opacity .3s}
   @media (prefers-reduced-motion: reduce){
     #bonequinho,#bonequinho::after,#bonequinho.ouvindo,#bonequinho.pensando,#bonequinho.feliz,#bonequinho.falando{animation:none}
@@ -84,10 +87,10 @@
     </div>
     <p id="fala">Oi! Pergunte sobre IA na educação que eu respondo com o material do professor.</p>
     <div class="controlesAudio">
-      <button type="button" id="audioToggle" aria-pressed="true">🔊 Áudio da resposta: ligado</button>
       <button type="button" id="pausarAudio" aria-label="Pausar ou retomar o áudio da resposta">⏸ Pausar áudio</button>
     </div>
   </section>
+  <div id="colunaMensagens">
   <div id="chat">
     <div class="msg avatar">Olá! Eu sou o AI Jesué, uma inteligência artificial construída a partir do material do Prof. Jesué Graciliano da Silva. Pergunte sobre IA generativa na educação: respondo só com base nos módulos do curso e nos livros do professor, e cito de onde tirei cada resposta.</div>
   </div>
@@ -100,6 +103,7 @@
     <input id="pergunta" placeholder="Escreva sua pergunta..." autocomplete="off" required>
     <button>Enviar</button>
   </form>
+  </div>
 </main>
 <footer>
   AI Jesué é uma IA de ensino; as respostas citam as fontes e podem conter erros. Para decisões oficiais, fale com o professor.<br>
@@ -141,7 +145,6 @@ bonequinho.addEventListener("click", ()=>{
   bonequinho.classList.remove("feliz"); void bonequinho.offsetWidth;
   bonequinho.classList.add("feliz");
   fraseAtual = (fraseAtual+1) % frases.length; dizer(frases[fraseAtual]); rodarFrases();
-  if (audioLigado) falarResposta(frases[fraseAtual]);
 });
 function estadoMascote(estado, texto){
   bonequinho.classList.remove("ouvindo","pensando","feliz","falando");
@@ -154,18 +157,15 @@ function estadoMascote(estado, texto){
    Se o áudio falhar, cai para a voz do navegador (speechSynthesis).
    O vídeo único do bonequinho roda em loop, mudo, enquanto a fala toca. */
 const videoBonequinho = document.getElementById("videoBonequinho");
-const audioToggle = document.getElementById("audioToggle");
+const audioToggle = null;
 const pausarAudio = document.getElementById("pausarAudio");
 let audioPausado = false;
-let audioLigado = localStorage.getItem("aiJesueAudio") !== "desligado";
+let audioLigado = false; // áudio só ao clicar em OUVIR
 let falasPendentes = 0;
 let audioAtual = null; // <audio> do Runware tocando agora
 let preparandoAudio = false; // buscando a voz no Worker
 let idFala = 0; // invalida áudio em preparo quando pausado/parado
-function atualizarBotaoAudio(){
-  audioToggle.setAttribute("aria-pressed", String(audioLigado));
-  audioToggle.textContent = audioLigado ? "🔊 Áudio da resposta: ligado" : "🔇 Áudio da resposta: desligado";
-}
+function atualizarBotaoAudio(){}
 function atualizarBotaoPausar(){
   // Nunca desabilitado nem apagado: o botão precisa ser visto sempre,
   // mesmo sem áudio tocando (antes ficava a 45% de opacidade).
@@ -178,7 +178,7 @@ function atualizarBotaoPausar(){
 }
 function adicionarBotoesAudio(destino, texto){
   const ouvir = document.createElement("button");
-  ouvir.type = "button"; ouvir.className = "ouvir"; ouvir.textContent = "▶ Ouvir resposta";
+  ouvir.type = "button"; ouvir.className = "ouvir"; ouvir.textContent = "🔊 OUVIR";
   ouvir.addEventListener("click", ()=>falarResposta(texto));
   const pausar = document.createElement("button");
   pausar.type = "button"; pausar.className = "pausar-resposta";
@@ -191,12 +191,12 @@ function adicionarBotoesAudio(destino, texto){
 function alternarPausaAudio(){
   if (preparandoAudio){
     pararFala();
-    estadoMascote("", "Áudio cancelado antes de começar. Toque em Ouvir resposta para tentar de novo.");
+    estadoMascote("", "Áudio cancelado antes de começar. Toque em OUVIR para tentar de novo.");
     rodarFrases(); return;
   }
   if (falasPendentes <= 0){
     clearInterval(timerFrase);
-    dizer("Nenhum áudio tocando agora. Faça uma pergunta ou toque em Ouvir resposta.");
+    dizer("Nenhum áudio tocando agora. Faça uma pergunta ou toque em OUVIR.");
     rodarFrases(); return;
   }
   if (audioPausado){
@@ -217,12 +217,6 @@ function alternarPausaAudio(){
 pausarAudio.addEventListener("click", alternarPausaAudio);
 atualizarBotaoAudio();
 atualizarBotaoPausar();
-audioToggle.addEventListener("click", ()=>{
-  audioLigado = !audioLigado;
-  localStorage.setItem("aiJesueAudio", audioLigado ? "ligado" : "desligado");
-  atualizarBotaoAudio();
-  if (!audioLigado) pararFala();
-});
 function vozPtBr(){
   const vozes = speechSynthesis.getVoices();
   return vozes.find(v=>v.lang && v.lang.toLowerCase().startsWith("pt-br"))
@@ -307,6 +301,10 @@ document.getElementById("pergunta").addEventListener("input", e=>{
 });
 async function perguntar(q){
   pararFala();
+  const antigas = [...chat.querySelectorAll(".msg")];
+  antigas.forEach(m=>m.classList.add("sumindo"));
+  if (antigas.length) await new Promise(r=>setTimeout(r,650));
+  antigas.forEach(m=>m.remove());
   estadoMascote("pensando", "Pensando com o material do professor...");
   bolha(q, "aluno");
   const espera = bolha("Pensando...", "avatar");
@@ -317,11 +315,8 @@ async function perguntar(q){
     espera.remove();
     if (!r.ok) throw new Error(dados.erro || "erro");
     bolha(dados.resposta, "avatar", dados.fontes && dados.fontes.length ? "Fonte: " + dados.fontes.join("; ") : "");
-    if (audioLigado) falarResposta(dados.resposta);
-    else {
-      estadoMascote("feliz", "Pronto! Confira a fonte citada na resposta.");
-      setTimeout(()=>{ estadoMascote("", frases[fraseAtual]); rodarFrases(); }, 2600);
-    }
+    estadoMascote("feliz", "Pronto! Se quiser ouvir, toque em OUVIR.");
+    setTimeout(()=>{ estadoMascote("", frases[fraseAtual]); rodarFrases(); }, 2600);
     historico.push({role:"user",content:q},{role:"assistant",content:dados.resposta});
   }catch(e){
     estadoMascote("", "Ops, não consegui responder agora. Tente de novo.");
