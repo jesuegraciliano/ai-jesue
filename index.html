@@ -76,6 +76,7 @@
   <form id="form">
     <textarea id="pergunta" rows="5" placeholder="Escreva sua pergunta..." required></textarea>
     <button>Enviar</button>
+    <button type="button" id="limpar" hidden>Limpar e reiniciar</button>
   </form>
   </div>
 </main>
@@ -126,7 +127,17 @@ document.getElementById("pergunta").addEventListener("input", e=>{
   if (e.target.value.trim()){ estadoMascote("ouvindo", "Estou ouvindo... pode perguntar."); clearInterval(timerFrase); }
   else { estadoMascote("", frases[fraseAtual]); rodarFrases(); }
 });
+const boasVindas = "Olá! Sou o AI Jesué. Pergunte sobre IA na educação: respondo com o material do professor e cito a fonte.";
+document.getElementById("limpar").addEventListener("click", ()=>{
+  historico.length = 0;
+  chat.innerHTML = "";
+  document.getElementById("pergunta").value = "";
+  document.getElementById("limpar").hidden = true;
+  bolha(boasVindas, "avatar");
+  estadoMascote("", frases[fraseAtual]); rodarFrases();
+});
 async function perguntar(q){
+  document.getElementById("limpar").hidden = false;
   const antigas = [...chat.querySelectorAll(".msg")];
   antigas.forEach(m=>m.classList.add("sumindo"));
   if (antigas.length) await new Promise(r=>setTimeout(r,650));
