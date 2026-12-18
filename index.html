@@ -19,25 +19,6 @@
   .aluno{align-self:flex-end;background:#12264a;color:#fff}
   .avatar{align-self:flex-start;background:#161616;color:#f3efe4;border:1px solid #3a3a3a}
   .fonte{display:block;margin-top:8px;font-size:.8rem;color:#6b7280}
-  .ouvir,.pausar-resposta{display:inline-block;margin-top:10px;border-radius:999px;
-    padding:7px 15px;font-size:.88rem;cursor:pointer}
-  .ouvir{background:#000;color:var(--dourado);border:1px solid var(--dourado);font-weight:bold}
-  .ouvir:hover{background:#eef2f8}
-  .pausar-resposta{background:var(--azul);color:#fff;border:2px solid var(--dourado);
-    font-weight:bold;margin-left:8px;box-shadow:0 3px 10px rgba(18,38,74,.22)}
-  #audioToggle{background:#fff;color:var(--azul);border:1px solid var(--azul);
-    border-radius:999px;padding:7px 16px;font-size:.9rem;cursor:pointer}
-  #audioToggle[aria-pressed="false"]{opacity:.55}
-  /* Controles sempre visíveis: acompanham a rolagem da conversa. */
-  .controlesAudio{position:sticky;top:8px;z-index:20;display:flex;gap:8px;flex-wrap:wrap;
-    justify-content:center;background:rgba(0,0,0,.95);border:1px solid #e3ddcc;
-    border-radius:999px;padding:8px;box-shadow:0 6px 18px rgba(18,38,74,.16)}
-  #pausarAudio{background:var(--azul);color:#fff;border:2px solid var(--dourado);
-    border-radius:999px;padding:10px 22px;font-size:1rem;font-weight:bold;cursor:pointer;
-    opacity:1;box-shadow:0 4px 12px rgba(18,38,74,.28)}
-  #pausarAudio:hover,.pausar-resposta:hover{filter:brightness(1.18)}
-  #pausarAudio:focus-visible,.pausar-resposta:focus-visible{outline:3px solid var(--dourado);outline-offset:2px}
-  @media (max-width:560px){.controlesAudio{border-radius:22px}}
   form{display:flex;gap:8px;margin-top:16px}
   input{flex:1;padding:14px;border-radius:12px;border:1px solid #3a3a3a;background:#161616;color:#f3efe4;font-size:1rem}
   button{background:var(--azul);color:#fff;border:0;border-radius:12px;padding:0 22px;font-size:1rem;cursor:pointer}
@@ -78,17 +59,10 @@
 </header>
 <main>
   <section id="palco" aria-label="Mascote do AI Jesué">
-    <div id="bonequinho" title="Clique para ele falar">
-      <!-- Um único vídeo do bonequinho para todas as perguntas: roda em
-           loop (mudo) enquanto a resposta em áudio toca. -->
-      <video id="videoBonequinho" src="assets/bonequinho-falando.mp4"
-             poster="assets/mascote.jpg" muted loop playsinline preload="metadata"
-             aria-label="Bonequinho do Prof. Jesué, mascote do AI Jesué, em vídeo"></video>
+    <div id="bonequinho" title="Clique para uma dica">
+      <img src="assets/mascote.jpg" alt="Bonequinho do Prof. Jesué, mascote do AI Jesué">
     </div>
     <p id="fala">Oi! Pergunte sobre IA na educação que eu respondo com o material do professor.</p>
-    <div class="controlesAudio">
-      <button type="button" id="pausarAudio" aria-label="Pausar ou retomar o áudio da resposta">⏸ Pausar áudio</button>
-    </div>
   </section>
   <div id="colunaMensagens">
   <div id="chat">
@@ -119,7 +93,6 @@ function bolha(texto, classe, fonte){
   d.className = "msg " + classe;
   d.textContent = texto;
   if (fonte){ const s=document.createElement("span"); s.className="fonte"; s.textContent=fonte; d.appendChild(s); }
-  if (classe === "avatar") adicionarBotoesAudio(d, texto);
   chat.appendChild(d); d.scrollIntoView({behavior:"smooth"});
   return d;
 }
@@ -139,9 +112,6 @@ function rodarFrases(){ clearInterval(timerFrase);
   timerFrase = setInterval(()=>{ fraseAtual = (fraseAtual+1) % frases.length; dizer(frases[fraseAtual]); }, 7000); }
 rodarFrases();
 bonequinho.addEventListener("click", ()=>{
-  if (audioAtual || ("speechSynthesis" in window && speechSynthesis.speaking)){
-    pararFala(); estadoMascote("", frases[fraseAtual]); rodarFrases(); return;
-  }
   bonequinho.classList.remove("feliz"); void bonequinho.offsetWidth;
   bonequinho.classList.add("feliz");
   fraseAtual = (fraseAtual+1) % frases.length; dizer(frases[fraseAtual]); rodarFrases();
@@ -152,155 +122,11 @@ function estadoMascote(estado, texto){
   if (texto) dizer(texto);
 }
 
-/* Resposta em áudio: voz masculina do Runware, pedida ao Worker
-   (POST /audio; a chave fica como segredo no Worker, nunca na página).
-   Se o áudio falhar, cai para a voz do navegador (speechSynthesis).
-   O vídeo único do bonequinho roda em loop, mudo, enquanto a fala toca. */
-const videoBonequinho = document.getElementById("videoBonequinho");
-const audioToggle = null;
-const pausarAudio = document.getElementById("pausarAudio");
-let audioPausado = false;
-let audioLigado = false; // áudio só ao clicar em OUVIR
-let falasPendentes = 0;
-let audioAtual = null; // <audio> do Runware tocando agora
-let preparandoAudio = false; // buscando a voz no Worker
-let idFala = 0; // invalida áudio em preparo quando pausado/parado
-function atualizarBotaoAudio(){}
-function atualizarBotaoPausar(){
-  // Nunca desabilitado nem apagado: o botão precisa ser visto sempre,
-  // mesmo sem áudio tocando (antes ficava a 45% de opacidade).
-  const rotulo = audioPausado ? "▶ Retomar áudio" : "⏸ Pausar áudio";
-  pausarAudio.disabled = false;
-  pausarAudio.textContent = rotulo;
-  document.querySelectorAll(".pausar-resposta").forEach(b=>{
-    b.disabled = false; b.textContent = rotulo;
-  });
-}
-function adicionarBotoesAudio(destino, texto){
-  const ouvir = document.createElement("button");
-  ouvir.type = "button"; ouvir.className = "ouvir"; ouvir.textContent = "🔊 OUVIR";
-  ouvir.addEventListener("click", ()=>falarResposta(texto));
-  const pausar = document.createElement("button");
-  pausar.type = "button"; pausar.className = "pausar-resposta";
-  pausar.setAttribute("aria-label", "Pausar ou retomar o áudio da resposta");
-  pausar.addEventListener("click", alternarPausaAudio);
-  destino.appendChild(document.createElement("br"));
-  destino.appendChild(ouvir); destino.appendChild(pausar);
-  atualizarBotaoPausar();
-}
-function alternarPausaAudio(){
-  if (preparandoAudio){
-    pararFala();
-    estadoMascote("", "Áudio cancelado antes de começar. Toque em OUVIR para tentar de novo.");
-    rodarFrases(); return;
-  }
-  if (falasPendentes <= 0){
-    clearInterval(timerFrase);
-    dizer("Nenhum áudio tocando agora. Faça uma pergunta ou toque em OUVIR.");
-    rodarFrases(); return;
-  }
-  if (audioPausado){
-    if (audioAtual) audioAtual.play().catch(()=>{});
-    else if ("speechSynthesis" in window) speechSynthesis.resume();
-    audioPausado = false;
-    comecarVideo();
-    dizer("Falando a resposta... clique no bonequinho para parar.");
-  } else {
-    if (audioAtual) audioAtual.pause();
-    else if ("speechSynthesis" in window) speechSynthesis.pause();
-    audioPausado = true;
-    pararVideo();
-    dizer("Áudio pausado. Toque em Retomar áudio para continuar.");
-  }
-  atualizarBotaoPausar();
-}
-pausarAudio.addEventListener("click", alternarPausaAudio);
-atualizarBotaoAudio();
-atualizarBotaoPausar();
-function vozPtBr(){
-  const vozes = speechSynthesis.getVoices();
-  return vozes.find(v=>v.lang && v.lang.toLowerCase().startsWith("pt-br"))
-      || vozes.find(v=>v.lang && v.lang.toLowerCase().startsWith("pt")) || null;
-}
-if ("speechSynthesis" in window) speechSynthesis.onvoiceschanged = vozPtBr;
-function limparParaFala(texto){
-  return texto.replace(/https?:\/\/\S+/g, "link")
-              .replace(/[*_#>`]/g, "")
-              .replace(/\s+/g, " ").trim();
-}
-function comecarVideo(){ videoBonequinho.play().catch(()=>{}); }
-function pararVideo(){ videoBonequinho.pause(); }
-function pararFala(){
-  idFala++; preparandoAudio = false;
-  if (audioAtual){ audioAtual.pause(); audioAtual.removeAttribute("src"); audioAtual = null; }
-  if ("speechSynthesis" in window) speechSynthesis.cancel();
-  falasPendentes = 0; audioPausado = false; pararVideo();
-  bonequinho.classList.remove("falando");
-  atualizarBotaoPausar();
-}
-function falarNavegador(texto){
-  if (!("speechSynthesis" in window)) return;
-  pararFala();
-  // Frases curtas em fila: evita o corte de fala longa de alguns navegadores.
-  const frasesFala = limparParaFala(texto).match(/[^.!?…]+[.!?…]*/g) || [];
-  if (!frasesFala.length) return;
-  falasPendentes = frasesFala.length;
-  audioPausado = false; atualizarBotaoPausar();
-  estadoMascote("falando", "Falando a resposta... clique no bonequinho para parar.");
-  comecarVideo();
-  frasesFala.forEach(frase=>{
-    const u = new SpeechSynthesisUtterance(frase.trim());
-    u.lang = "pt-BR"; u.rate = 1;
-    const voz = vozPtBr(); if (voz) u.voice = voz;
-    const terminou = ()=>{
-      if (--falasPendentes <= 0){
-        audioPausado = false; atualizarBotaoPausar();
-        pararVideo();
-        estadoMascote("", frases[fraseAtual]); rodarFrases();
-      }
-    };
-    u.onend = terminou; u.onerror = terminou;
-    speechSynthesis.speak(u);
-  });
-}
-async function falarResposta(texto){
-  pararFala();
-  const meuId = idFala;
-  preparandoAudio = true; atualizarBotaoPausar();
-  estadoMascote("falando", "Preparando a voz... toque em Pausar áudio para cancelar.");
-  try{
-    const r = await fetch(WORKER_URL + "/audio", {method:"POST",
-      headers:{"Content-Type":"application/json"},
-      body: JSON.stringify({texto: limparParaFala(texto)})});
-    const dados = await r.json();
-    if (meuId !== idFala) return; // pausado/parado enquanto preparava
-    preparandoAudio = false;
-    if (!r.ok || !dados.audioUrl) throw new Error(dados.erro || "sem audio");
-    audioAtual = new Audio(dados.audioUrl);
-    falasPendentes = 1; audioPausado = false; atualizarBotaoPausar();
-    estadoMascote("falando", "Falando a resposta... clique no bonequinho para parar.");
-    comecarVideo();
-    const terminou = ()=>{
-      audioAtual = null; falasPendentes = 0; audioPausado = false;
-      atualizarBotaoPausar(); pararVideo();
-      estadoMascote("", frases[fraseAtual]); rodarFrases();
-    };
-    audioAtual.onended = terminou;
-    audioAtual.onerror = ()=>{ audioAtual = null; falarNavegador(texto); };
-    await audioAtual.play();
-  }catch(e){
-    if (meuId !== idFala) return;
-    preparandoAudio = false;
-    audioAtual = null;
-    falarNavegador(texto); // reserva: voz do navegador
-  }
-}
 document.getElementById("pergunta").addEventListener("input", e=>{
   if (e.target.value.trim()){ estadoMascote("ouvindo", "Estou ouvindo... pode perguntar."); clearInterval(timerFrase); }
   else { estadoMascote("", frases[fraseAtual]); rodarFrases(); }
 });
 async function perguntar(q){
-  pararFala();
   const antigas = [...chat.querySelectorAll(".msg")];
   antigas.forEach(m=>m.classList.add("sumindo"));
   if (antigas.length) await new Promise(r=>setTimeout(r,650));
@@ -315,7 +141,7 @@ async function perguntar(q){
     espera.remove();
     if (!r.ok) throw new Error(dados.erro || "erro");
     bolha(dados.resposta, "avatar", dados.fontes && dados.fontes.length ? "Fonte: " + dados.fontes.join("; ") : "");
-    estadoMascote("feliz", "Pronto! Se quiser ouvir, toque em OUVIR.");
+    estadoMascote("feliz", "Pronto! Resposta com a fonte citada.");
     setTimeout(()=>{ estadoMascote("", frases[fraseAtual]); rodarFrases(); }, 2600);
     historico.push({role:"user",content:q},{role:"assistant",content:dados.resposta});
   }catch(e){
@@ -330,13 +156,6 @@ document.getElementById("form").addEventListener("submit", e=>{
   campo.value=""; perguntar(q);
 });
 document.querySelectorAll(".atalhos button").forEach(b=>b.addEventListener("click",()=>perguntar(b.dataset.q)));
-// Botão de ouvir também na mensagem de boas-vindas:
-(function(){
-  const boasVindas = document.querySelector("#chat .msg.avatar");
-  if (boasVindas){
-    adicionarBotoesAudio(boasVindas, boasVindas.textContent);
-  }
-})();
 </script>
 </body>
 </html>
