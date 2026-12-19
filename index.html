@@ -57,7 +57,6 @@
 <header>
   <div>
     <h1>AI Jesué <span class="selo">IA, não o professor</span></h1>
-    <p>Companheiro intelectual de IA prática para educadores, a partir dos Módulos 1 a 3 do curso e dos livros do professor. Evolução do Oráculo da IA.</p>
   </div>
 </header>
 <main>
@@ -65,16 +64,10 @@
     <div id="bonequinho" title="Clique para uma dica">
       <img src="assets/mascote.jpg" alt="Bonequinho do Prof. Jesué, mascote do AI Jesué">
     </div>
-    <p id="fala">Oi! Pergunte sobre IA na educação que eu respondo com o material do professor.</p>
   </section>
   <div id="colunaMensagens">
   <div id="chat">
-    <div class="msg avatar">Olá! Sou o AI Jesué. Pergunte sobre IA na educação: respondo com o material do professor e cito a fonte.</div>
-  </div>
-  <div class="atalhos">
-    <button type="button" data-q="O que é o Teste de Turing?">Teste de Turing</button>
-    <button type="button" data-q="Como começo a usar IA nas minhas aulas?">Começar na sala de aula</button>
-    <button type="button" data-q="Meus alunos estão copiando a tarefa com IA. O que faço?">Alunos copiando com IA</button>
+    <div class="msg avatar">Olá! Sou o AI Jesué. Pergunte sobre IA na educação.</div>
   </div>
   <form id="form">
     <textarea id="pergunta" rows="5" placeholder="Escreva sua pergunta..." required></textarea>
@@ -84,8 +77,7 @@
   </div>
 </main>
 <footer>
-  AI Jesué é uma IA de ensino; as respostas citam as fontes e podem conter erros. Para decisões oficiais, fale com o professor.<br>
-  Aluno do curso? Continue também no <a href="https://jesuegraciliano.github.io/oraculoIA/" target="_blank" rel="noopener">Oráculo da IA Generativa</a>.
+  O AI Jesué é uma IA de estudo e as respostas podem conter erros.
 </footer>
 <script>
 // Endereço do Worker na Cloudflare (veja o README):
@@ -103,7 +95,7 @@ function bolha(texto, classe, fonte){
 }
 
 const bonequinho = document.getElementById("bonequinho");
-const fala = document.getElementById("fala");
+const fala = document.getElementById("fala") || {style:{},textContent:""};
 const frases = [
   "Oi! Pergunte sobre IA na educação que eu respondo com o material do professor.",
   "Sabia que respondo só com os módulos e os livros do professor, citando a fonte?",
@@ -225,7 +217,7 @@ document.getElementById("pergunta").addEventListener("input", e=>{
   if (e.target.value.trim()){ estadoMascote("ouvindo", "Estou ouvindo... pode perguntar."); clearInterval(timerFrase); }
   else { estadoMascote("", frases[fraseAtual]); rodarFrases(); }
 });
-const boasVindas = "Olá! Sou o AI Jesué. Pergunte sobre IA na educação: respondo com o material do professor e cito a fonte.";
+const boasVindas = "Olá! Sou o AI Jesué. Pergunte sobre IA na educação.";
 document.getElementById("limpar").addEventListener("click", ()=>{
   pararFala();
   historico.length = 0;
@@ -251,7 +243,7 @@ async function perguntar(q){
     const dados = await r.json();
     espera.remove();
     if (!r.ok) throw new Error(dados.erro || "erro");
-    bolha(dados.resposta, "avatar", dados.fontes && dados.fontes.length ? "Fonte: " + dados.fontes.join("; ") : "");
+    bolha(dados.resposta, "avatar", "");
     estadoMascote("feliz", "Pronto! Resposta com a fonte citada.");
     setTimeout(()=>{ estadoMascote("", frases[fraseAtual]); rodarFrases(); }, 2600);
     historico.push({role:"user",content:q},{role:"assistant",content:dados.resposta});
