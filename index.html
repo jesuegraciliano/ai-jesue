@@ -270,5 +270,5 @@ document.getElementById("form").addEventListener("submit", e=>{
 });
 document.querySelectorAll(".atalhos button").forEach(b=>b.addEventListener("click",()=>perguntar(b.dataset.q)));
 </script>
-<script>if("serviceWorker" in navigator){window.addEventListener("load",function(){navigator.serviceWorker.register("sw.js?v=3",{updateViaCache:"none"}).catch(function(){});});}</script></body>
+<script>if("serviceWorker" in navigator){navigator.serviceWorker.register("sw.js?v=3",{updateViaCache:"none"}).catch(function(){});}</script></body>
 </html>
