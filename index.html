@@ -130,7 +130,7 @@ function estadoMascote(estado, texto){
    Só toca ao clicar em OUVIR. Se falhar, cai para a voz do navegador. */
 let audioAtual = null;
 let elementoAudio = null; // um único <audio> reutilizado: o iPhone só libera som no elemento tocado pelo usuário
-let preparandoAudio = false;
+let preparandoAudio = false; let audioUrlAtual = null;
 let idFala = 0;
 function obterAudio(){
   if (!elementoAudio){
@@ -175,7 +175,7 @@ function falarNavegador(texto){
     speechSynthesis.speak(u);
   });
 }
-async function falarResposta(texto){
+function mostrarTocarAudio(btn){ preparandoAudio = false; if(!btn) return; btn.disabled = false; if(audioUrlAtual){ btn.dataset.tocar = "1"; btn.textContent = "▶ Tocar áudio"; estadoMascote("", "Áudio pronto. Toque em Tocar áudio."); btn.onclick = async ()=>{ try{ const audio = obterAudio(); audioAtual = audio; audio.onended = ()=>{ audioAtual = null; btn.textContent = "🔊 OUVIR"; estadoMascote("", frases[fraseAtual]); rodarFrases(); }; audio.src = audioUrlAtual; audio.load(); await Promise.race([audio.play(), new Promise((_, rejeitar)=>setTimeout(()=>rejeitar(new Error("play timeout")), 15000))]); estadoMascote("falando", "Falando a resposta..."); }catch(e){ estadoMascote("", "Não consegui tocar o áudio. Toque novamente."); } }; } else { btn.textContent = "🔊 OUVIR"; estadoMascote("", "Não consegui gerar o áudio. Toque em OUVIR para tentar de novo."); } } async function falarResposta(texto, btn){ if(btn && btn.dataset.tocar === "1"){ btn.dataset.tocar = ""; return; }
   pararFala();
   const meuId = idFala;
   // Destrava o áudio dentro do toque (exigência do Safari/iPhone):
@@ -183,7 +183,7 @@ async function falarResposta(texto){
   audio.onended = null; audio.onerror = null;
   try{
     audio.src = "data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQAAAAA=";
-    await audio.play();
+    await Promise.race([audio.play(), new Promise((_, rejeitar)=>setTimeout(()=>rejeitar(new Error("play timeout")), 15000))]);
   }catch(e){}
   preparandoAudio = true;
   estadoMascote("falando", "Preparando a voz... pode levar alguns segundos.");
@@ -195,27 +195,27 @@ async function falarResposta(texto){
     if (meuId !== idFala) return;
     preparandoAudio = false;
     if (!r.ok || !dados.audioUrl) throw new Error(dados.erro || "sem audio");
-    audioAtual = audio;
+    audioAtual = audio; audioUrlAtual = dados.audioUrl;
     estadoMascote("falando", "Falando a resposta...");
     const terminou = ()=>{
       audioAtual = null;
       estadoMascote("", frases[fraseAtual]); rodarFrases();
     };
     audio.onended = terminou;
-    audio.onerror = ()=>{ audioAtual = null; falarNavegador(texto); };
-    audio.src = dados.audioUrl;
-    await audio.play();
+    audio.onerror = ()=>{ audioAtual = null; mostrarTocarAudio(btn); };
+    audio.src = dados.audioUrl; audio.preload = "auto"; audio.load();
+    await Promise.race([audio.play(), new Promise((_, rejeitar)=>setTimeout(()=>rejeitar(new Error("play timeout")), 15000))]);
   }catch(e){
     if (meuId !== idFala) return;
     preparandoAudio = false;
     audioAtual = null;
-    falarNavegador(texto);
+    mostrarTocarAudio(btn);
   }
 }
 function adicionarBotaoOuvir(destino, texto){
   const ouvir = document.createElement("button");
   ouvir.type = "button"; ouvir.className = "ouvir"; ouvir.textContent = "🔊 OUVIR";
-  ouvir.addEventListener("click", ()=>falarResposta(texto));
+  ouvir.addEventListener("click", ()=>falarResposta(texto, ouvir));
   destino.appendChild(document.createElement("br"));
   destino.appendChild(ouvir);
 }
