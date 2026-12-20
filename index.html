@@ -246,7 +246,7 @@ async function perguntar(q){
   try{
     const r = await fetch(WORKER_URL, {method:"POST", headers:{"Content-Type":"application/json"},
       body: JSON.stringify({pergunta:q, historico})});
-    const blobAudio = await r.blob(); if(!blobAudio.size) throw new Error("audio vazio"); const dados = { audioUrl: URL.createObjectURL(blobAudio) };
+    const dados = await r.json();
     espera.remove();
     if (!r.ok) throw new Error(dados.erro || "erro");
     bolha(dados.resposta, "avatar", "");
