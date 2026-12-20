@@ -61,13 +61,13 @@
 </header>
 <main>
   <section id="palco" aria-label="Mascote do AI Jesué">
-    <div id="bonequinho" title="Clique para uma dica">
+    <div id="bonequinho">
       <video
         src="assets/avatar-ai-jesue.mp4"
         autoplay
         muted
         loop
-        playsinline
+        playsinline disablepictureinpicture aria-hidden="true"
         poster="assets/mascote.jpg"></video>
     </div>
   </section>
@@ -114,11 +114,10 @@ function dizer(texto){ fala.style.opacity = 0;
 function rodarFrases(){ clearInterval(timerFrase);
   timerFrase = setInterval(()=>{ fraseAtual = (fraseAtual+1) % frases.length; dizer(frases[fraseAtual]); }, 7000); }
 rodarFrases();
-bonequinho.addEventListener("click", ()=>{
-  bonequinho.classList.remove("feliz"); void bonequinho.offsetWidth;
-  bonequinho.classList.add("feliz");
-  fraseAtual = (fraseAtual+1) % frases.length; dizer(frases[fraseAtual]); rodarFrases();
-});
+/* Vídeo apenas decorativo: sem botão, sem clique e sem controles por cima.
+     Só garante que ele rode (autoplay mudo), para não aparecer o play nativo. */
+  const videoAvatar = bonequinho.querySelector("video");
+  if(videoAvatar){ videoAvatar.muted = true; const tentativa = videoAvatar.play(); if(tentativa && tentativa.catch) tentativa.catch(()=>{}); }
 function estadoMascote(estado, texto){
   bonequinho.classList.remove("ouvindo","pensando","feliz","falando");
   if (estado) bonequinho.classList.add(estado);
@@ -132,6 +131,7 @@ let audioAtual = null;
 let elementoAudio = null; // um único <audio> reutilizado: o iPhone só libera som no elemento tocado pelo usuário
 let preparandoAudio = false; let audioUrlAtual = null;
 let idFala = 0;
+let btnAudioAtual = null;
 function obterAudio(){
   if (!elementoAudio){
     elementoAudio = new Audio();
@@ -141,7 +141,8 @@ function obterAudio(){
   return elementoAudio;
 }
 function pararFala(){
-  idFala++; preparandoAudio = false;
+  idFala++;
+  if (btnAudioAtual){ btnAudioAtual.disabled = false; if (btnAudioAtual.textContent.includes("Carregando")) btnAudioAtual.textContent = "🔊 OUVIR"; } preparandoAudio = false;
   if (audioAtual){ audioAtual.pause(); audioAtual.removeAttribute("src"); audioAtual = null; }
   if ("speechSynthesis" in window) speechSynthesis.cancel();
   bonequinho.classList.remove("falando");
@@ -178,6 +179,8 @@ function falarNavegador(texto){
 function mostrarTocarAudio(btn){ preparandoAudio = false; if(!btn) return; btn.disabled = false; if(audioUrlAtual){ btn.dataset.tocar = "1"; if(btn.parentNode && !btn.parentNode.querySelector("audio.audio-clonado")){ const player = document.createElement("audio"); player.className = "audio-clonado"; player.controls = true; player.preload = "auto"; player.src = audioUrlAtual; player.style.width = "100%"; player.style.marginTop = "8px"; btn.parentNode.appendChild(player); } btn.textContent = "▶ Tocar áudio"; estadoMascote("", "Áudio pronto. Toque em Tocar áudio."); btn.onclick = async ()=>{ try{ const audio = obterAudio(); audioAtual = audio; audio.onended = ()=>{ audioAtual = null; btn.textContent = "🔊 OUVIR"; estadoMascote("", frases[fraseAtual]); rodarFrases(); }; audio.muted = false; audio.volume = 1; audio.src = audioUrlAtual; audio.load(); await Promise.race([audio.play(), new Promise((_, rejeitar)=>setTimeout(()=>rejeitar(new Error("play timeout")), 15000))]); estadoMascote("falando", "Falando a resposta..."); }catch(e){ estadoMascote("", "Não consegui tocar o áudio. Toque novamente."); } }; } else { btn.textContent = "🔊 OUVIR"; estadoMascote("", "Não consegui gerar o áudio. Toque em OUVIR para tentar de novo."); } } async function falarResposta(texto, btn){ if(btn && btn.dataset.tocar === "1"){ btn.dataset.tocar = ""; return; }
   pararFala();
   const meuId = idFala;
+  audioUrlAtual = null; btnAudioAtual = btn || null;
+  if (btn){ btn.disabled = true; btn.textContent = "⏳ Carregando áudio..."; }
   // Destrava o áudio dentro do toque (exigência do Safari/iPhone):
   const audio = obterAudio();
   audio.onended = null; audio.onerror = null;
@@ -201,7 +204,7 @@ function mostrarTocarAudio(btn){ preparandoAudio = false; if(!btn) return; btn.d
       audioAtual = null;
       estadoMascote("", frases[fraseAtual]); rodarFrases();
     };
-    audio.onended = terminou;
+    audio.onended = terminou; if (btn){ btn.disabled = false; btn.textContent = "🔊 OUVIR"; }
     audio.onerror = ()=>{ audioAtual = null; mostrarTocarAudio(btn); };
     audio.muted = false; audio.volume = 1; audio.src = dados.audioUrl; audio.preload = "auto"; audio.load();
     await Promise.race([audio.play(), new Promise((_, rejeitar)=>setTimeout(()=>rejeitar(new Error("play timeout")), 15000))]);
