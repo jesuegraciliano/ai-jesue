@@ -117,6 +117,7 @@ rodarFrases();
 /* Vídeo apenas decorativo: sem botão, sem clique e sem controles por cima.
      Só garante que ele rode (autoplay mudo), para não aparecer o play nativo. */
   const videoAvatar = bonequinho.querySelector("video");
+if (videoAvatar){ videoAvatar.addEventListener("playing", ()=> videoAvatar.classList.add("tocando")); videoAvatar.addEventListener("pause", ()=> videoAvatar.classList.remove("tocando")); }
   if(videoAvatar){ videoAvatar.muted = true; const tentativa = videoAvatar.play(); if(tentativa && tentativa.catch) tentativa.catch(()=>{}); }
 function estadoMascote(estado, texto){
   bonequinho.classList.remove("ouvindo","pensando","feliz","falando");
