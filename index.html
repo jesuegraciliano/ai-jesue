@@ -2,7 +2,7 @@
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1"><meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate"><meta http-equiv="Pragma" content="no-cache"><meta http-equiv="Expires" content="0">
 <title>AI Jesué — companheiro de IA para educadores</title>
 <style>
   :root{--azul:#12264a;--dourado:#c9a227;--fundo:#000;--texto:#f3efe4}
@@ -21,7 +21,7 @@
   .fonte{display:block;margin-top:8px;font-size:.8rem;color:#6b7280}
   .ouvir{display:inline-block;margin-top:10px;border-radius:999px;padding:7px 15px;
     font-size:.88rem;cursor:pointer;background:transparent;color:var(--dourado);
-    border:1px solid var(--dourado);font-weight:bold}.ouvir:disabled{opacity:.8;cursor:wait}
+    border:1px solid var(--dourado);font-weight:bold}.ouvir:disabled{opacity:1;cursor:wait}.ouvir.carregando{background:var(--dourado);color:#12264a;-webkit-text-fill-color:#12264a;opacity:1;cursor:wait}
   form{display:flex;flex-direction:column;gap:8px;margin-top:16px}
   textarea{width:100%;min-height:150px;resize:vertical;font-family:inherit;line-height:1.4;padding:14px;border-radius:12px;border:1px solid #3a3a3a;background:#161616;color:#f3efe4;font-size:1rem}
   button{background:var(--azul);color:#fff;border:0;border-radius:12px;padding:14px 22px;font-size:1rem;cursor:pointer}
@@ -56,7 +56,7 @@
 <body>
 <header>
   <div>
-    <h1>AI Jesué <span class="selo">IA, não o professor</span></h1>
+    <h1>AI Jesué <span class="selo">IA, não o professor</span> <span style="font-size:.75rem;opacity:.85">v3</span></h1>
   </div>
 </header>
 <main>
@@ -143,7 +143,7 @@ function obterAudio(){
 }
 function pararFala(){
   idFala++;
-  if (btnAudioAtual){ btnAudioAtual.disabled = false; if (btnAudioAtual.textContent.includes("Carregando")) btnAudioAtual.textContent = "🔊 OUVIR"; } preparandoAudio = false;
+  if (btnAudioAtual){ btnAudioAtual.disabled = false; btnAudioAtual.classList.remove("carregando"); btnAudioAtual.removeAttribute("aria-busy"); if (btnAudioAtual.textContent.includes("Carregando")) btnAudioAtual.textContent = "🔊 OUVIR"; } preparandoAudio = false;
   if (audioAtual){ audioAtual.pause(); audioAtual.removeAttribute("src"); audioAtual = null; }
   if ("speechSynthesis" in window) speechSynthesis.cancel();
   bonequinho.classList.remove("falando");
@@ -177,11 +177,11 @@ function falarNavegador(texto){
     speechSynthesis.speak(u);
   });
 }
-function mostrarTocarAudio(btn){ preparandoAudio = false; if(!btn) return; btn.disabled = false; if(audioUrlAtual){ btn.dataset.tocar = "1"; if(btn.parentNode && !btn.parentNode.querySelector("audio.audio-clonado")){ const player = document.createElement("audio"); player.className = "audio-clonado"; player.controls = true; player.preload = "auto"; player.src = audioUrlAtual; player.style.width = "100%"; player.style.marginTop = "8px"; btn.parentNode.appendChild(player); } btn.textContent = "▶ Tocar áudio"; estadoMascote("", "Áudio pronto. Toque em Tocar áudio."); btn.onclick = async ()=>{ try{ const audio = obterAudio(); audioAtual = audio; audio.onended = ()=>{ audioAtual = null; btn.textContent = "🔊 OUVIR"; estadoMascote("", frases[fraseAtual]); rodarFrases(); }; audio.muted = false; audio.volume = 1; audio.src = audioUrlAtual; audio.load(); await Promise.race([audio.play(), new Promise((_, rejeitar)=>setTimeout(()=>rejeitar(new Error("play timeout")), 15000))]); estadoMascote("falando", "Falando a resposta..."); }catch(e){ estadoMascote("", "Não consegui tocar o áudio. Toque novamente."); } }; } else { btn.textContent = "🔊 OUVIR"; estadoMascote("", "Não consegui gerar o áudio. Toque em OUVIR para tentar de novo."); } } async function falarResposta(texto, btn){ if(btn && btn.dataset.tocar === "1"){ btn.dataset.tocar = ""; return; }
+function mostrarTocarAudio(btn){ preparandoAudio = false; if(!btn) return; btn.disabled = false; btn.classList.remove("carregando"); btn.removeAttribute("aria-busy"); if(audioUrlAtual){ btn.dataset.tocar = "1"; if(btn.parentNode && !btn.parentNode.querySelector("audio.audio-clonado")){ const player = document.createElement("audio"); player.className = "audio-clonado"; player.controls = true; player.preload = "auto"; player.src = audioUrlAtual; player.style.width = "100%"; player.style.marginTop = "8px"; btn.parentNode.appendChild(player); } btn.textContent = "▶ Tocar áudio"; estadoMascote("", "Áudio pronto. Toque em Tocar áudio."); btn.onclick = async ()=>{ try{ const audio = obterAudio(); audioAtual = audio; audio.onended = ()=>{ audioAtual = null; btn.textContent = "🔊 OUVIR"; estadoMascote("", frases[fraseAtual]); rodarFrases(); }; audio.muted = false; audio.volume = 1; audio.src = audioUrlAtual; audio.load(); await Promise.race([audio.play(), new Promise((_, rejeitar)=>setTimeout(()=>rejeitar(new Error("play timeout")), 15000))]); estadoMascote("falando", "Falando a resposta..."); }catch(e){ estadoMascote("", "Não consegui tocar o áudio. Toque novamente."); } }; } else { btn.textContent = "🔊 OUVIR"; estadoMascote("", "Não consegui gerar o áudio. Toque em OUVIR para tentar de novo."); } } async function falarResposta(texto, btn){ if(btn && btn.dataset.tocar === "1"){ btn.dataset.tocar = ""; return; } if(btn && btn.classList.contains("carregando")) return;
   pararFala();
   const meuId = idFala;
   audioUrlAtual = null; btnAudioAtual = btn || null;
-  if (btn){ btn.disabled = true; btn.textContent = "⏳ Carregando áudio..."; }
+  if (btn){ btn.classList.add("carregando"); btn.setAttribute("aria-busy", "true"); btn.textContent = "⏳ Carregando áudio..."; btn.disabled = true; void btn.offsetWidth; await new Promise(function(r){ requestAnimationFrame(function(){ requestAnimationFrame(r); }); }); }
   // Destrava o áudio dentro do toque (exigência do Safari/iPhone):
   const audio = obterAudio();
   audio.onended = null; audio.onerror = null;
@@ -205,7 +205,7 @@ function mostrarTocarAudio(btn){ preparandoAudio = false; if(!btn) return; btn.d
       audioAtual = null;
       estadoMascote("", frases[fraseAtual]); rodarFrases();
     };
-    audio.onended = terminou; if (btn){ btn.disabled = false; btn.textContent = "🔊 OUVIR"; }
+    audio.onended = terminou; if (btn){ btn.disabled = false; btn.classList.remove("carregando"); btn.removeAttribute("aria-busy"); btn.textContent = "🔊 OUVIR"; }
     audio.onerror = ()=>{ audioAtual = null; mostrarTocarAudio(btn); };
     audio.muted = false; audio.volume = 1; audio.src = dados.audioUrl; audio.preload = "auto"; audio.load();
     await Promise.race([audio.play(), new Promise((_, rejeitar)=>setTimeout(()=>rejeitar(new Error("play timeout")), 15000))]);
@@ -270,5 +270,5 @@ document.getElementById("form").addEventListener("submit", e=>{
 });
 document.querySelectorAll(".atalhos button").forEach(b=>b.addEventListener("click",()=>perguntar(b.dataset.q)));
 </script>
-</body>
+<script>if("serviceWorker" in navigator){window.addEventListener("load",function(){navigator.serviceWorker.register("sw.js?v=3",{updateViaCache:"none"}).catch(function(){});});}</script></body>
 </html>
