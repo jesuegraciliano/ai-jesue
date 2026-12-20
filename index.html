@@ -175,14 +175,14 @@ function falarNavegador(texto){
     speechSynthesis.speak(u);
   });
 }
-function mostrarTocarAudio(btn){ preparandoAudio = false; if(!btn) return; btn.disabled = false; if(audioUrlAtual){ btn.dataset.tocar = "1"; btn.textContent = "▶ Tocar áudio"; estadoMascote("", "Áudio pronto. Toque em Tocar áudio."); btn.onclick = async ()=>{ try{ const audio = obterAudio(); audioAtual = audio; audio.onended = ()=>{ audioAtual = null; btn.textContent = "🔊 OUVIR"; estadoMascote("", frases[fraseAtual]); rodarFrases(); }; audio.src = audioUrlAtual; audio.load(); await Promise.race([audio.play(), new Promise((_, rejeitar)=>setTimeout(()=>rejeitar(new Error("play timeout")), 15000))]); estadoMascote("falando", "Falando a resposta..."); }catch(e){ estadoMascote("", "Não consegui tocar o áudio. Toque novamente."); } }; } else { btn.textContent = "🔊 OUVIR"; estadoMascote("", "Não consegui gerar o áudio. Toque em OUVIR para tentar de novo."); } } async function falarResposta(texto, btn){ if(btn && btn.dataset.tocar === "1"){ btn.dataset.tocar = ""; return; }
+function mostrarTocarAudio(btn){ preparandoAudio = false; if(!btn) return; btn.disabled = false; if(audioUrlAtual){ btn.dataset.tocar = "1"; btn.textContent = "▶ Tocar áudio"; estadoMascote("", "Áudio pronto. Toque em Tocar áudio."); btn.onclick = async ()=>{ try{ const audio = obterAudio(); audioAtual = audio; audio.onended = ()=>{ audioAtual = null; btn.textContent = "🔊 OUVIR"; estadoMascote("", frases[fraseAtual]); rodarFrases(); }; audio.muted = false; audio.volume = 1; audio.src = audioUrlAtual; audio.load(); await Promise.race([audio.play(), new Promise((_, rejeitar)=>setTimeout(()=>rejeitar(new Error("play timeout")), 15000))]); estadoMascote("falando", "Falando a resposta..."); }catch(e){ estadoMascote("", "Não consegui tocar o áudio. Toque novamente."); } }; } else { btn.textContent = "🔊 OUVIR"; estadoMascote("", "Não consegui gerar o áudio. Toque em OUVIR para tentar de novo."); } } async function falarResposta(texto, btn){ if(btn && btn.dataset.tocar === "1"){ btn.dataset.tocar = ""; return; }
   pararFala();
   const meuId = idFala;
   // Destrava o áudio dentro do toque (exigência do Safari/iPhone):
   const audio = obterAudio();
   audio.onended = null; audio.onerror = null;
   try{
-    audio.src = "data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQAAAAA=";
+    audio.src = "data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQAAAAA="; audio.muted = true;
     await Promise.race([audio.play(), new Promise((_, rejeitar)=>setTimeout(()=>rejeitar(new Error("play timeout")), 15000))]);
   }catch(e){}
   preparandoAudio = true;
@@ -191,7 +191,7 @@ function mostrarTocarAudio(btn){ preparandoAudio = false; if(!btn) return; btn.d
     const r = await fetch(WORKER_URL + "/audio", {method:"POST",
       headers:{"Content-Type":"application/json"},
       body: JSON.stringify({texto: limparParaFala(texto)})});
-    const dados = await r.json();
+    const blobAudio = await r.blob(); if(!blobAudio.size) throw new Error("audio vazio"); const dados = { audioUrl: URL.createObjectURL(blobAudio) };
     if (meuId !== idFala) return;
     preparandoAudio = false;
     if (!r.ok || !dados.audioUrl) throw new Error(dados.erro || "sem audio");
@@ -203,7 +203,7 @@ function mostrarTocarAudio(btn){ preparandoAudio = false; if(!btn) return; btn.d
     };
     audio.onended = terminou;
     audio.onerror = ()=>{ audioAtual = null; mostrarTocarAudio(btn); };
-    audio.src = dados.audioUrl; audio.preload = "auto"; audio.load();
+    audio.muted = false; audio.volume = 1; audio.src = dados.audioUrl; audio.preload = "auto"; audio.load();
     await Promise.race([audio.play(), new Promise((_, rejeitar)=>setTimeout(()=>rejeitar(new Error("play timeout")), 15000))]);
   }catch(e){
     if (meuId !== idFala) return;
@@ -246,7 +246,7 @@ async function perguntar(q){
   try{
     const r = await fetch(WORKER_URL, {method:"POST", headers:{"Content-Type":"application/json"},
       body: JSON.stringify({pergunta:q, historico})});
-    const dados = await r.json();
+    const blobAudio = await r.blob(); if(!blobAudio.size) throw new Error("audio vazio"); const dados = { audioUrl: URL.createObjectURL(blobAudio) };
     espera.remove();
     if (!r.ok) throw new Error(dados.erro || "erro");
     bolha(dados.resposta, "avatar", "");
